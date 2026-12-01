@@ -196,7 +196,6 @@ function Register({ onDone, dates, now,timeZone }: { onDone: (id: string) => voi
 
 function SurveyForm({ registrationId }: { registrationId: string }) {
   const [rating,setRating]=useState(0); const [experience,setExperience]=useState('');
-  const [comments,setComments]=useState('');
   const [preferredFoodItems,setPreferredFoodItems]=useState('');
   const [done,setDone]=useState(false); const [message,setMessage]=useState(''); const [loading,setLoading]=useState(false);
   async function submit(event:React.FormEvent<HTMLFormElement>){
@@ -207,7 +206,7 @@ function SurveyForm({ registrationId }: { registrationId: string }) {
     try{
       const {error}=await supabase.from('surveys').insert({
         registration_id:registrationId||null, rating:rating||null, experience:experience||null,
-        preferences:[], comments:comments.trim()||null, preferred_food_items:preferredFoodItems.trim()||null,
+        preferences:[], preferred_food_items:preferredFoodItems.trim()||null,
       });
       if(error){setMessage('Unable to save feedback. Please try again.');return;}
       setDone(true);
@@ -222,8 +221,7 @@ function SurveyForm({ registrationId }: { registrationId: string }) {
         <option value="">Select one</option><option value="Excellent">Excellent</option><option value="Needs Improvement">Needs Improvement</option>
       </select></label>
       <fieldset className="foodField"><legend>Overall rating</legend><div className="stars">{[1,2,3,4,5].map(number=><button type="button" key={number} className={number<=rating?'selected':''} onClick={()=>setRating(rating===number?0:number)} aria-label={`${number} star rating`} aria-pressed={rating===number}>★</button>)}</div></fieldset>
-      <label>What food item meets your needs more?<textarea rows={5} value={comments} onChange={e=>setComments(e.target.value)} placeholder="Tell us what would help your household…"/></label>
-      <label>Please list the food items you would prefer to receive from our food pantry <span>(optional)</span><textarea rows={5} value={preferredFoodItems} onChange={e=>setPreferredFoodItems(e.target.value)} placeholder="You can list several items, one per line."/></label>
+      <label>Please list the food items you would prefer to receive from our food pantry<textarea rows={5} value={preferredFoodItems} onChange={e=>setPreferredFoodItems(e.target.value)} placeholder="You can list several items, one per line."/></label>
       {message&&<div className="error" role="alert">{message}</div>}
       <button className="primary full" type="submit" disabled={loading}>{loading?'Submitting…':'Submit feedback'} <ChevronRight/></button>
     </form>
@@ -366,7 +364,7 @@ function Admin() {
       <Breakdown title="Distribution date" rows={countBy(active.map(item=>item.distribution_date||'Not recorded'))}/>
       <Breakdown title="Experience" rows={countBy(activeSurveys.map(item=>item.experience||'No answer'))}/>
       <Breakdown title="Rating" rows={countBy(activeSurveys.map(item=>item.rating==null?'No answer':String(item.rating)))}/>
-      <Breakdown title="Requested food items" rows={countBy(activeSurveys.map(item=>item.comments?.trim()||'No answer'))}/>
+      <Breakdown title="Requested food items" rows={countBy(activeSurveys.map(item=>item.preferred_food_items?.trim()||'No answer'))}/>
     </div>}
     {view==='schedule'&&<div className="tableCard"><h2>Distribution dates</h2><label>Food Pantry time zone<input list="food-pantry-timezones" value={zoneEdit??timeZone} onChange={e=>setZoneEdit(e.target.value)} placeholder="America/New_York"/></label><datalist id="food-pantry-timezones">{['Africa/Lagos','America/New_York','America/Chicago','America/Denver','America/Los_Angeles','Europe/London','UTC'].map(zone=><option key={zone} value={zone}/>)}</datalist><button className="secondary" onClick={saveTimeZone}>Save time zone</button><p>Default dates are the first and third Saturdays. Distribution runs from 10am to 12pm. Registration for a date closes at 12 noon, and the next distribution date opens immediately. The selected time zone is {timeZone}.</p><div className="dateEditor">{dates.map(item=><div key={`${item.month}-${item.slot}`}><label>{item.month} · {item.slot===1?'First':'Third'} Saturday<input type="date" value={editDates[`${item.month}-${item.slot}`]||item.date} onChange={e=>setEditDates({...editDates,[`${item.month}-${item.slot}`]:e.target.value})}/></label><button className="secondary" onClick={()=>saveDate(item)}>Save date</button></div>)}</div></div>}
   </main>;
@@ -384,7 +382,7 @@ function RegistrationList({records,query,onQuery,loading,archived=false}:{record
 }
 
 function FeedbackList({records,archived=false}:{records:Survey[];archived?:boolean}){
-  return <section className="tableCard"><h2>{archived?'Archived feedback':'Feedback'} ({records.length})</h2><div className="feedbackList">{records.map(item=><article key={item.id}><div><b>{item.experience||'No experience provided'}</b><span>{item.rating==null?'Not rated':`${item.rating} / 5 stars`} · {new Date(item.created_at).toLocaleDateString()}{archived&&item.archived_at?` · Archived ${new Date(item.archived_at).toLocaleDateString()}`:''}</span></div><p>{item.comments||'No food item specified.'}</p>{item.preferred_food_items&&<section className="preferred-food-items"><b>Preferred food items</b><p>{item.preferred_food_items}</p></section>}</article>)}{!records.length&&<p>{archived?'No archived feedback.':'No feedback yet.'}</p>}</div></section>;
+  return <section className="tableCard"><h2>{archived?'Archived feedback':'Feedback'} ({records.length})</h2><div className="feedbackList">{records.map(item=><article key={item.id}><div><b>{item.experience||'No experience provided'}</b><span>{item.rating==null?'Not rated':`${item.rating} / 5 stars`} · {new Date(item.created_at).toLocaleDateString()}{archived&&item.archived_at?` · Archived ${new Date(item.archived_at).toLocaleDateString()}`:''}</span></div>{item.preferred_food_items&&<section className="preferred-food-items"><b>Preferred food items</b><p>{item.preferred_food_items}</p></section>}</article>)}{!records.length&&<p>{archived?'No archived feedback.':'No feedback yet.'}</p>}</div></section>;
 }
 
 function Breakdown({title,rows}:{title:string;rows:[string,number][]}){return <section className="tableCard breakdown"><h2>{title}</h2>{rows.length?rows.map(([name,count])=><div key={name}><span>{name}</span><strong>{count}</strong></div>):<p>No entries yet.</p>}</section>}
