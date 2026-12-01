@@ -12,3 +12,35 @@
 
 /* Search matches are text nodes, never injected HTML. */
 mark{background:#ffe28a;color:#171717;border-radius:3px;padding:1px 2px;box-decoration-break:clone}
+
+/* Reveal each page once when it mounts. No layout changes during the fade. */
+@keyframes page-reveal{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:no-preference){#root>main{animation:page-reveal .48s ease-out both}}
+
+.preferred-food-items{margin-top:14px;padding:12px 14px;background:#f5f6f8;border-radius:10px}
+.preferred-food-items p{margin:6px 0 0}
+.feedbackList article p{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Let content shrink within the viewport; wide tables scroll inside their card. */
+.nav>.brand,.nav>.brand>span,.hero>*,.grid2>*,.scheduleCard>div,.steps>*,
+.two>*,.formWrap,.loginCard,.adminTop>*,.metrics>*,.search input,
+.dateEditor>*,.feedbackList article div>*,footer>*{min-width:0}
+.mobilebtn,.brandmark,.notice svg{flex:none}
+input,select,textarea{max-width:100%}
+textarea{resize:vertical}
+.foodField{min-inline-size:0}
+.actions,.stars{flex-wrap:wrap}
+.section,.formWrap,.tableCard,.adminError,.adminSuccess,footer{overflow-wrap:anywhere}
+.tableScroll{max-width:100%}
+.adminActions .secondary,.adminTabs button{max-width:100%;white-space:normal}
+@media(max-width:800px){
+  .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .formWrap input,.formWrap select,.formWrap textarea,.loginCard input,.search input{font-size:16px}
+  .brand,.brandBig{overflow-wrap:anywhere}
+}
+@media(max-width:420px){
+  .hero .actions{flex-direction:column;align-items:stretch}
+  .nav{padding-inline:16px}
+  .metrics>button,.metrics>div{padding:14px}
+  .dateEditor{padding:12px}
+}

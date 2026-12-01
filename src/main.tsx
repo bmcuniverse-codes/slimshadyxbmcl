@@ -18,8 +18,8 @@ type Registration = {
 
 type Survey = {
   id: string; created_at: string; registration_id: string | null;
-  experience: string; rating: number; preferences: string[];
-  comments: string | null; archived_at: string | null;
+  experience: string | null; rating: number | null; preferences: string[];
+  comments: string | null; preferred_food_items: string | null; archived_at: string | null;
 };
 
 
@@ -54,13 +54,22 @@ function Brand(){return <><img className="brandmark" src="/rccg-logo.png" alt="R
 
 function App() {
   const [page, setPage] = useState<Page>('home');
+  const [ready, setReady] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [registeredId, setRegisteredId] = useState('');
   const {now,dates,timeZone}=useSchedule();
+  useEffect(()=>{
+    const timer=window.setTimeout(()=>{
+      setReady(true);
+      document.getElementById('app-splash')?.remove();
+    },window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:500);
+    return()=>window.clearTimeout(timer);
+  },[]);
   const go = (nextPage: Page) => {
     setPage(nextPage); setMobile(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth' });
   };
+  if(!ready)return null;
   return <>
     <header><div className="nav">
       <button className="brand" onClick={() => go('home')}>
@@ -77,11 +86,13 @@ function App() {
       </nav>
     </div></header>
 
+    <React.Fragment key={page}>
     {page === 'home' && <Home go={go} dates={dates} timeZone={timeZone}/>}
     {page === 'register' && <Register dates={dates} now={now} timeZone={timeZone} onDone={(id) => { setRegisteredId(id); go('success'); }}/>}
     {page === 'success' && <main className="success"><HeartHandshake size={54}/><h1>Registration complete.</h1><p>Thank you. We look forward to seeing you on your selected distribution date.</p><button className="primary" onClick={()=>go('survey')}>Share feedback <ChevronRight/></button></main>}
     {page === 'survey' && <SurveyForm registrationId={registeredId}/>}
     {page === 'admin' && <Admin/>}
+    </React.Fragment>
 
     <footer>
       <div className="footerBrand"><Brand/><p>Serving our neighbors with dignity, care and practical support.</p></div>
@@ -186,24 +197,34 @@ function Register({ onDone, dates, now,timeZone }: { onDone: (id: string) => voi
 function SurveyForm({ registrationId }: { registrationId: string }) {
   const [rating,setRating]=useState(0); const [experience,setExperience]=useState('');
   const [comments,setComments]=useState('');
+  const [preferredFoodItems,setPreferredFoodItems]=useState('');
   const [done,setDone]=useState(false); const [message,setMessage]=useState(''); const [loading,setLoading]=useState(false);
   async function submit(event:React.FormEvent<HTMLFormElement>){
-    event.preventDefault(); if(rating===0){setMessage('Please select an overall rating.');return;}
+    event.preventDefault();
+    if(loading)return;
+    if(!supabase){setMessage('Feedback cannot be saved right now. Please try again later.');return;}
     setLoading(true);setMessage('');
-    if(!supabase){setDone(true);setLoading(false);return;}
-    const {error}=await supabase.from('surveys').insert({registration_id:registrationId||null,rating,experience,preferences:[],comments:comments||null});
-    if(error){setMessage(error.message);setLoading(false);return;} setDone(true);setLoading(false);
+    try{
+      const {error}=await supabase.from('surveys').insert({
+        registration_id:registrationId||null, rating:rating||null, experience:experience||null,
+        preferences:[], comments:comments.trim()||null, preferred_food_items:preferredFoodItems.trim()||null,
+      });
+      if(error){setMessage('Unable to save feedback. Please try again.');return;}
+      setDone(true);
+    }catch{setMessage('Unable to save feedback. Please try again.');}
+    finally{setLoading(false);}
   }
-  if(done)return <main className="success"><MessageSquareHeart size={54}/><h1>Thank you for your feedback.</h1><p>Your response helps the food pantry team improve future distributions and plan around community needs.</p></main>;
-  return <main className="formPage"><div className="formWrap">
-    <span className="eyebrow">COMMUNITY FEEDBACK</span><h1>How was your experience?</h1><p className="lead">A few quick questions. Your feedback helps us serve you better.</p>
+  if(done)return <main key="feedback-done" className="success"><MessageSquareHeart size={54}/><h1>Thank you for your feedback.</h1><p>Your response helps the food pantry team improve future distributions and plan around community needs.</p></main>;
+  return <main key="feedback-form" className="formPage"><div className="formWrap">
+    <span className="eyebrow">COMMUNITY FEEDBACK</span><h1>How was your experience?</h1><p className="lead">A few quick questions. Your feedback helps us serve you better. All questions are optional.</p>
     <form onSubmit={submit}>
-      <label>How would you describe your experience?<select required value={experience} onChange={e=>setExperience(e.target.value)}>
+      <label>How would you describe your experience?<select value={experience} onChange={e=>setExperience(e.target.value)}>
         <option value="">Select one</option><option value="Excellent">Excellent</option><option value="Needs Improvement">Needs Improvement</option>
       </select></label>
-      <label>Overall rating<div className="stars">{[1,2,3,4,5].map(number=><button type="button" key={number} className={number<=rating?'selected':''} onClick={()=>setRating(number)} aria-label={`${number} star rating`}>★</button>)}</div></label>
+      <fieldset className="foodField"><legend>Overall rating</legend><div className="stars">{[1,2,3,4,5].map(number=><button type="button" key={number} className={number<=rating?'selected':''} onClick={()=>setRating(rating===number?0:number)} aria-label={`${number} star rating`} aria-pressed={rating===number}>★</button>)}</div></fieldset>
       <label>What food item meets your needs more?<textarea rows={5} value={comments} onChange={e=>setComments(e.target.value)} placeholder="Tell us what would help your household…"/></label>
-      {message&&<div className="error">{message}</div>}
+      <label>Please list the food items you would prefer to receive from our food pantry <span>(optional)</span><textarea rows={5} value={preferredFoodItems} onChange={e=>setPreferredFoodItems(e.target.value)} placeholder="You can list several items, one per line."/></label>
+      {message&&<div className="error" role="alert">{message}</div>}
       <button className="primary full" type="submit" disabled={loading}>{loading?'Submitting…':'Submit feedback'} <ChevronRight/></button>
     </form>
   </div></main>;
@@ -259,7 +280,8 @@ function Admin() {
       `${registration.first_name} ${registration.last_name||''}`.toLowerCase().includes(normalizedQuery));
   },[registrations,query,view]);
   const totalFamilyMembers=active.reduce((total,registration)=>total+Number(registration.family_size||0),0);
-  const averageRating=activeSurveys.length>0?(activeSurveys.reduce((total,survey)=>total+Number(survey.rating||0),0)/activeSurveys.length).toFixed(1):'—';
+  const ratings=activeSurveys.flatMap(survey=>survey.rating==null?[]:[survey.rating]);
+  const averageRating=ratings.length?(ratings.reduce((total,rating)=>total+rating,0)/ratings.length).toFixed(1):'—';
   const countBy=(items:string[])=>Object.entries(items.reduce<Record<string,number>>((counts,item)=>{counts[item]=(counts[item]||0)+1;return counts;},{})).sort((a,b)=>b[1]-a[1]);
   async function manageData(action:'archive'|'reset'){
     if(!supabase || dataAction)return;
@@ -342,8 +364,8 @@ function Admin() {
       <Breakdown title="Last name" rows={countBy(active.map(item=>item.last_name||'Not recorded'))}/>
       <Breakdown title="Family size" rows={countBy(active.map(item=>String(item.family_size)))}/>
       <Breakdown title="Distribution date" rows={countBy(active.map(item=>item.distribution_date||'Not recorded'))}/>
-      <Breakdown title="Experience" rows={countBy(activeSurveys.map(item=>item.experience))}/>
-      <Breakdown title="Rating" rows={countBy(activeSurveys.map(item=>String(item.rating)))}/>
+      <Breakdown title="Experience" rows={countBy(activeSurveys.map(item=>item.experience||'No answer'))}/>
+      <Breakdown title="Rating" rows={countBy(activeSurveys.map(item=>item.rating==null?'No answer':String(item.rating)))}/>
       <Breakdown title="Requested food items" rows={countBy(activeSurveys.map(item=>item.comments?.trim()||'No answer'))}/>
     </div>}
     {view==='schedule'&&<div className="tableCard"><h2>Distribution dates</h2><label>Food Pantry time zone<input list="food-pantry-timezones" value={zoneEdit??timeZone} onChange={e=>setZoneEdit(e.target.value)} placeholder="America/New_York"/></label><datalist id="food-pantry-timezones">{['Africa/Lagos','America/New_York','America/Chicago','America/Denver','America/Los_Angeles','Europe/London','UTC'].map(zone=><option key={zone} value={zone}/>)}</datalist><button className="secondary" onClick={saveTimeZone}>Save time zone</button><p>Default dates are the first and third Saturdays. Distribution runs from 10am to 12pm. Registration for a date closes at 12 noon, and the next distribution date opens immediately. The selected time zone is {timeZone}.</p><div className="dateEditor">{dates.map(item=><div key={`${item.month}-${item.slot}`}><label>{item.month} · {item.slot===1?'First':'Third'} Saturday<input type="date" value={editDates[`${item.month}-${item.slot}`]||item.date} onChange={e=>setEditDates({...editDates,[`${item.month}-${item.slot}`]:e.target.value})}/></label><button className="secondary" onClick={()=>saveDate(item)}>Save date</button></div>)}</div></div>}
@@ -362,7 +384,7 @@ function RegistrationList({records,query,onQuery,loading,archived=false}:{record
 }
 
 function FeedbackList({records,archived=false}:{records:Survey[];archived?:boolean}){
-  return <section className="tableCard"><h2>{archived?'Archived feedback':'Feedback'} ({records.length})</h2><div className="feedbackList">{records.map(item=><article key={item.id}><div><b>{item.experience}</b><span>{item.rating} / 5 stars · {new Date(item.created_at).toLocaleDateString()}{archived&&item.archived_at?` · Archived ${new Date(item.archived_at).toLocaleDateString()}`:''}</span></div><p>{item.comments||'No food item specified.'}</p></article>)}{!records.length&&<p>{archived?'No archived feedback.':'No feedback yet.'}</p>}</div></section>;
+  return <section className="tableCard"><h2>{archived?'Archived feedback':'Feedback'} ({records.length})</h2><div className="feedbackList">{records.map(item=><article key={item.id}><div><b>{item.experience||'No experience provided'}</b><span>{item.rating==null?'Not rated':`${item.rating} / 5 stars`} · {new Date(item.created_at).toLocaleDateString()}{archived&&item.archived_at?` · Archived ${new Date(item.archived_at).toLocaleDateString()}`:''}</span></div><p>{item.comments||'No food item specified.'}</p>{item.preferred_food_items&&<section className="preferred-food-items"><b>Preferred food items</b><p>{item.preferred_food_items}</p></section>}</article>)}{!records.length&&<p>{archived?'No archived feedback.':'No feedback yet.'}</p>}</div></section>;
 }
 
 function Breakdown({title,rows}:{title:string;rows:[string,number][]}){return <section className="tableCard breakdown"><h2>{title}</h2>{rows.length?rows.map(([name,count])=><div key={name}><span>{name}</span><strong>{count}</strong></div>):<p>No entries yet.</p>}</section>}
